@@ -67,3 +67,50 @@ class TestCLIMinSeverity:
         p.write_text("Hi!", encoding="utf-8")  # triggers PL002 warning
         exit_code = main([str(p), "--min-severity", "error"])
         assert exit_code == 0  # no errors, so exit 0
+
+
+class TestCLIIgnoreFlag:
+    def test_ignore_single_rule(self, tmp_path: Path):
+        p = tmp_path / "prompt.txt"
+        p.write_text("Hi!", encoding="utf-8")  # triggers PL002 warning
+        # Ignoring PL002 should suppress the only finding → exit 0
+        assert main([str(p), "--ignore", "PL002"]) == 0
+
+    def test_ignore_multiple_rules(self, tmp_path: Path):
+        p = tmp_path / "prompt.txt"
+        # "extract" (7 chars) triggers PL002 (short, < 10 chars) and PL010 (structured, no format)
+        p.write_text("extract", encoding="utf-8")
+        # Without ignore: PL002 warning → exit 1
+        assert main([str(p)]) == 1
+        # Ignoring both PL002 and PL010 → exit 0
+        assert main([str(p), "--ignore", "PL002,PL010"]) == 0
+
+    def test_ignore_error_rule(self, tmp_path: Path):
+        p = tmp_path / "prompt.txt"
+        # Empty triggers PL001 (error) and PL002 (warning). Ignore both → exit 0.
+        p.write_text("", encoding="utf-8")
+        # Without ignore: exit 2
+        assert main([str(p)]) == 2
+        # Ignoring both PL001 and PL002 → exit 0
+        assert main([str(p), "--ignore", "PL001,PL002"]) == 0
+
+    def test_ignore_unknown_rule_is_noop(self, tmp_path: Path):
+        p = tmp_path / "prompt.txt"
+        p.write_text("Hi!", encoding="utf-8")  # triggers PL002
+        # Ignoring a non-existent rule ID should have no effect
+        assert main([str(p), "--ignore", "PL999"]) == 1
+
+    def test_ignore_case_insensitive(self, tmp_path: Path):
+        p = tmp_path / "prompt.txt"
+        p.write_text("Hi!", encoding="utf-8")  # triggers PL002
+        # Lower-case rule ID should still match
+        assert main([str(p), "--ignore", "pl002"]) == 0
+
+    def test_ignore_reflected_in_json_output(self, tmp_path: Path, capsys):
+        p = tmp_path / "prompt.txt"
+        p.write_text("Hi!", encoding="utf-8")  # triggers PL002
+        main([str(p), "--format", "json", "--ignore", "PL002"])
+        captured = capsys.readouterr()
+        data = json.loads(captured.out)
+        rule_ids = [d["rule_id"] for d in data]
+        assert "PL002" not in rule_ids
