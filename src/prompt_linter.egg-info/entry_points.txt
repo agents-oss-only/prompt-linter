@@ -1,2 +1,0 @@
-[console_scripts]
-prompt-lint = prompt_linter.cli:main
