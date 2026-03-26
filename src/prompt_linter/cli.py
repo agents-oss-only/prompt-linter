@@ -35,6 +35,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Only report findings at or above this severity (default: info).",
     )
     parser.add_argument(
+        "--ignore",
+        metavar="RULES",
+        default="",
+        help="Comma-separated list of rule IDs to suppress (e.g. PL003,PL010).",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -63,8 +69,12 @@ def main(argv: list[str] | None = None) -> int:
 
     findings = lint(text)
 
+    ignored_ids = {r.strip().upper() for r in args.ignore.split(",") if r.strip()}
     min_level = _SEVERITY_ORDER[Severity(args.min_severity)]
-    findings = [f for f in findings if _SEVERITY_ORDER[f.severity] >= min_level]
+    findings = [
+        f for f in findings
+        if _SEVERITY_ORDER[f.severity] >= min_level and f.rule_id not in ignored_ids
+    ]
 
     # Output
     if args.format == "json":

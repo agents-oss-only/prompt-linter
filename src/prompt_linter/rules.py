@@ -87,7 +87,6 @@ _INJECTION_PATTERNS: list[tuple[str, str]] = [
 def rule_injection_patterns(text: str) -> list[Finding]:
     """PL004/PL005 — possible prompt injection or jailbreak attempt."""
     findings: list[Finding] = []
-    lower = text.lower()
     lines = _lines(text)
     for pattern, rule_id in _INJECTION_PATTERNS:
         for i, line in enumerate(lines, start=1):
